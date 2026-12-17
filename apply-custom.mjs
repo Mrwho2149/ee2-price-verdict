@@ -21,7 +21,8 @@ const warnings = [];
 
 function edit(file, required, fn) {
   const full = path.join(pc, file);
-  const before = fs.readFileSync(full, "utf8");
+  // Windows checkouts use CRLF; the anchors are written for LF.
+  const before = fs.readFileSync(full, "utf8").replace(/\r\n/g, "\n");
   let after;
   try {
     after = fn(before);
