@@ -1,7 +1,7 @@
 <template>
   <div class="mb-4">
     <div class="mb-1 flex-1">
-      Price colors (median of cheapest listings, per currency)
+      Price colors (average of the 20 cheapest listings, per currency)
     </div>
     <div
       v-for="c in currencies"

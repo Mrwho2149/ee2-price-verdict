@@ -112,7 +112,11 @@ jobs:
           Copy-Item (Join-Path $res.FullName 'app.asar') out/pkg/
           $unp = Join-Path $res.FullName 'app.asar.unpacked'
           if (Test-Path $unp) { Copy-Item $unp out/pkg/ -Recurse }
-          Set-Content -Path out/pkg/ee2-custom-version.txt -Value $env:TAG.TrimStart('v') -NoNewline
+          # Build id = EE2 version + build number, so a rebuild of the same EE2
+          # version (e.g. after changing the colours) is installed again.
+          $build = "$($env:TAG.TrimStart('v'))-$env:GITHUB_RUN_NUMBER"
+          Set-Content -Path out/pkg/ee2-custom-version.txt -Value $build -NoNewline
+          Set-Content -Path out/build.txt -Value $build -NoNewline
           Compress-Archive -Path out/pkg/* -DestinationPath out/ee2-custom.zip -Force
           Get-Item out/ee2-custom.zip | Format-List Name, Length
 
@@ -122,6 +126,6 @@ jobs:
         shell: bash
         run: |
           gh release delete "$TAG" -R "$GITHUB_REPOSITORY" -y --cleanup-tag 2>/dev/null || true
-          gh release create "$TAG" out/ee2-custom.zip -R "$GITHUB_REPOSITORY" \
+          gh release create "$TAG" out/ee2-custom.zip out/build.txt -R "$GITHUB_REPOSITORY" \
             --title "EE2 $TAG with price verdict" \
             --notes "Exiled Exchange 2 $TAG with the coloured KEEP / NOT WORTH IT rows. Installed automatically by the AutoHotkey script on Play."

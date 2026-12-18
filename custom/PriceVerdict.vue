@@ -26,7 +26,7 @@
 
 <script lang="ts">
 // Custom addition: one row per currency (Exalted, Divine), each with the
-// median of its own cheapest listings and its own green/red limit.
+// average of its own 20 cheapest listings and its own green/red limit.
 import { defineComponent, computed, PropType } from "vue";
 import { AppConfig } from "@/web/Config";
 import { PriceCheckWidget } from "@/web/overlay/interfaces";
@@ -67,7 +67,7 @@ export default defineComponent({
         return {
           ...row,
           res,
-          price: res ? formatAmount(res.median) : "",
+          price: res ? formatAmount(res.average) : "",
           label: res?.verdict === "keep" ? "ΚΡΑΤΑ" : "ΔΕΝ ΑΞΙΖΕΙ",
           boxClass: !res
             ? "bg-gray-700 text-gray-300"

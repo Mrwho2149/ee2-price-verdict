@@ -1,4 +1,4 @@
-// Price verdict, per currency: median of the cheapest listings priced in
+// Price verdict, per currency: average of the 20 cheapest listings priced in
 // that currency, compared with the user's limit for that currency.
 // Custom addition, not part of upstream Exiled Exchange 2.
 
@@ -8,8 +8,8 @@ export const KEEP_EXALTED = 10;
 export const VALUABLE_DIVINE = 1;
 /** Default green limit for listings priced in Chaos Orbs. */
 export const KEEP_CHAOS = 1;
-/** How many of the cheapest listings in that currency the median is taken from. */
-export const SAMPLE_SIZE = 5;
+/** How many of the cheapest listings in that currency the average is taken from. */
+export const SAMPLE_SIZE = 20;
 /** Fewer listings than this: show the price but flag it as uncertain. */
 export const MIN_SAMPLES = 3;
 
@@ -57,50 +57,49 @@ export interface VerdictListing {
   priceAmount: number;
   priceCurrency: string;
   gone?: boolean;
+  /** EE2 merges repeated listings of one seller into one row. */
+  listedTimes?: number;
 }
 
 export interface CurrencyVerdict {
-  /** Median price in this currency. */
-  median: number;
+  /** Average price in this currency. */
+  average: number;
   samples: number;
   verdict: Verdict;
   uncertain: boolean;
 }
 
-export function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2
-    ? sorted[mid]
-    : (sorted[mid - 1] + sorted[mid]) / 2;
-}
-
 /**
  * Looks only at listings priced in `currency` (e.g. "exalted" or "divine"),
- * cheapest first, and compares their median with `limit`.
- * Returns undefined when there is no listing in that currency.
+ * cheapest first, and compares the average of the first SAMPLE_SIZE of them
+ * with `limit`. A row that EE2 merged (same seller, listed N times) counts
+ * as N listings. Returns undefined when there is no listing in that currency.
  */
 export function computeCurrencyVerdict(
   listings: Array<VerdictListing | undefined | null>,
   currency: string,
   limit: number,
 ): CurrencyVerdict | undefined {
-  const values: number[] = [];
+  let count = 0;
+  let sum = 0;
   for (const listing of listings) {
+    if (count >= SAMPLE_SIZE) break;
     if (!listing || listing.gone) continue;
     if (listing.priceCurrency !== currency) continue;
     if (!listing.priceAmount || listing.priceAmount <= 0) continue;
-    values.push(listing.priceAmount);
-    if (values.length >= SAMPLE_SIZE) break;
+    const times = Math.max(1, Math.floor(listing.listedTimes ?? 1));
+    const take = Math.min(times, SAMPLE_SIZE - count);
+    sum += listing.priceAmount * take;
+    count += take;
   }
-  if (!values.length) return undefined;
+  if (!count) return undefined;
 
-  const m = median(values);
+  const average = sum / count;
   return {
-    median: m,
-    samples: values.length,
-    verdict: m >= limit ? "keep" : "skip",
-    uncertain: values.length < MIN_SAMPLES,
+    average,
+    samples: count,
+    verdict: average >= limit ? "keep" : "skip",
+    uncertain: count < MIN_SAMPLES,
   };
 }
 

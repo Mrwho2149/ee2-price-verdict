@@ -65,14 +65,29 @@ UpdateCustomEE2() {
     ver := parts[1] "." parts[2] "." parts[3]   ; 1.0.103
     res := EE2Dir "\resources"
     marker := res "\ee2-custom-version.txt"
-    if FileExist(marker) && Trim(FileRead(marker)) = ver
-        return                                  ; ήδη εγκατεστημένο
+    installed := FileExist(marker) ? Trim(FileRead(marker)) : ""
+    base := "https://github.com/" Repo "/releases/download/v" ver
+
+    ; build.txt λέει ποιο χτίσιμο είναι το τελευταίο για αυτή την έκδοση (π.χ. 1.0.104-7)
+    wanted := ""
+    bfile := A_Temp "\ee2-custom-build.txt"
+    try {
+        Download base "/build.txt", bfile
+        wanted := Trim(FileRead(bfile))
+        FileDelete bfile
+    }
+    if !RegExMatch(wanted, "^\Q" ver "\E(-\d+)?$")
+        wanted := ""
+    if (wanted != "" && installed = wanted)
+        return                                  ; ήδη το τελευταίο
+    if (wanted = "" && installed != "" && (installed = ver || InStr(installed, ver "-") = 1))
+        return                                  ; χωρίς internet: κρατάμε ό,τι υπάρχει
 
     tmp := A_Temp "\ee2-custom-" ver
     zip := tmp ".zip"
     try FileDelete zip
     try {
-        Download "https://github.com/" Repo "/releases/download/v" ver "/ee2-custom.zip", zip
+        Download base "/ee2-custom.zip", zip
     } catch {
         TrayTip "Δεν υπάρχει ακόμα μαρκάρισμα για το EE2 " ver ".`nΘα μπει αυτόματα σε επόμενο Play.", "PoE2 Price Check"
         return
@@ -99,7 +114,7 @@ UpdateCustomEE2() {
     if DirExist(tmp "\app.asar.unpacked")
         DirCopy tmp "\app.asar.unpacked", res "\app.asar.unpacked", true
     try FileDelete marker
-    FileAppend ver, marker, "UTF-8-RAW"
+    FileAppend (wanted != "" ? wanted : ver), marker, "UTF-8-RAW"
     try DirDelete tmp, true
     try FileDelete zip
     TrayTip "Μπήκε το μαρκάρισμα για το EE2 " ver ".", "PoE2 Price Check"
