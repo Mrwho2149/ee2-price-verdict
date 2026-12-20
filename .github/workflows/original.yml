@@ -1,0 +1,47 @@
+name: Get original EE2 app.asar
+
+# Manual: takes app.asar from the official Exiled Exchange 2 installer of the
+# given version and publishes it as release "original-<tag>", to put the
+# unmodified app back.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "EE2 tag, e.g. v1.0.104"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  original:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download official installer
+        run: |
+          gh release view "$TAG" -R Kvan7/Exiled-Exchange-2 --json assets -q '.assets[].name'
+          NAME=$(gh release view "$TAG" -R Kvan7/Exiled-Exchange-2 --json assets -q '.assets[].name' | grep -i 'setup.*\.exe$' | head -1)
+          echo "Installer: $NAME"
+          gh release download "$TAG" -R Kvan7/Exiled-Exchange-2 -p "$NAME" -O setup.exe
+      - name: Extract app.asar
+        run: |
+          7z x -y -osetup setup.exe >/dev/null
+          PKG=$(find setup -iname 'app-64*.7z' | head -1)
+          echo "Package: $PKG"
+          7z x -y -oapp "$PKG" >/dev/null
+          ls -la app/resources
+          mkdir -p out/pkg
+          cp app/resources/app.asar out/pkg/
+          [ -d app/resources/app.asar.unpacked ] && cp -r app/resources/app.asar.unpacked out/pkg/
+          printf 'original-%s' "${TAG#v}" > out/pkg/ee2-custom-version.txt
+          (cd out/pkg && zip -qr ../ee2-original.zip .)
+          ls -la out
+      - name: Publish
+        run: |
+          gh release delete "original-$TAG" -R "$GITHUB_REPOSITORY" -y --cleanup-tag 2>/dev/null || true
+          gh release create "original-$TAG" out/ee2-original.zip -R "$GITHUB_REPOSITORY" \
+            --title "Original EE2 $TAG" --notes "Unmodified app.asar from the official Exiled Exchange 2 $TAG installer."
